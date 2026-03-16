@@ -1,6 +1,5 @@
 package com.example.onlinebookstore
 
-import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Button
@@ -48,33 +47,40 @@ class CheckoutActivity : AppCompatActivity() {
 
             // Generate Order ID
             val orderId = "ORD" + Random.nextInt(10000, 99999)
+            val fullAddress = "$address, $city, $pincode"
+            
+            // Get books as string
+            val booksSummary = CartManager.getCartItems().joinToString { "${it.book.title} (x${it.quantity})" }
 
-            // Save Order to SharedPreferences
-            saveOrderLocally(orderId, name, phone, "$address, $city, $pincode", totalPrice)
+            // Create Order Object
+            val order = Order(
+                orderId = orderId,
+                customerName = name,
+                phoneNumber = phone,
+                address = fullAddress,
+                books = booksSummary,
+                totalPrice = totalPrice
+            )
 
-            // Clear Cart
-            CartManager.clearCart()
+            // Save to SQLite
+            val dbHelper = DatabaseHelper(this)
+            val result = dbHelper.addOrder(order)
 
-            // Go to Success Screen
-            val intent = Intent(this, OrderSuccessActivity::class.java).apply {
-                putExtra("ORDER_ID", orderId)
-                putExtra("NAME", name)
-                putExtra("ADDRESS", "$address, $city, $pincode")
+            if (result != -1L) {
+                // Clear Cart
+                CartManager.clearCart()
+
+                // Go to Success Screen
+                val intent = Intent(this, OrderSuccessActivity::class.java).apply {
+                    putExtra("ORDER_ID", orderId)
+                    putExtra("NAME", name)
+                    putExtra("ADDRESS", fullAddress)
+                }
+                startActivity(intent)
+                finish()
+            } else {
+                Toast.makeText(this, "Error saving order", Toast.LENGTH_SHORT).show()
             }
-            startActivity(intent)
-            finish()
         }
-    }
-
-    private fun saveOrderLocally(orderId: String, name: String, phone: String, fullAddress: String, total: Double) {
-        val sharedPref = getSharedPreferences("OrdersPref", Context.MODE_PRIVATE)
-        val editor = sharedPref.edit()
-        
-        // Storing details
-        val orderDetails = "ID: $orderId, Name: $name, Phone: $phone, Address: $fullAddress, Total: ₹$total, Status: Paid"
-        
-        // Store the latest order
-        editor.putString("LATEST_ORDER", orderDetails)
-        editor.apply()
     }
 }
